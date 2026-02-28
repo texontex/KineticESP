@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>KINETIC HORIZONTAL</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { background: #0a0a0a; color: #fff; font-family: 'Segoe UI', sans-serif; text-align: center; margin: 0; display: flex; flex-direction: column; height: 100vh; justify-content: center; }
+        
+        .main-container { padding: 20px; width: 90%; max-width: 500px; margin: 0 auto; }
+
+        /* Contenedor de la Barra Horizontal */
+        .signal-container-h { 
+            width: 100%; 
+            height: 60px; 
+            background: #222; 
+            border-radius: 10px; 
+            border: 2px solid #444; 
+            overflow: hidden; 
+            margin: 20px 0;
+            display: flex;
+        }
+        
+        /* El relleno de la barra horizontal */
+        #bar-fill { 
+            width: 0%; 
+            height: 100%; 
+            background: linear-gradient(90deg, #ff3300, #ffcc00, #00e676); 
+            transition: width 0.1s ease-out; 
+            box-shadow: 0 0 15px rgba(0, 230, 118, 0.4);
+        }
+
+        #rssi-val { font-size: 5rem; font-weight: 900; margin: 0; color: #00e676; font-family: 'Courier New', monospace; }
+        
+        .power-btn { 
+            background: #1b5e20; color: white; border: none; padding: 20px 60px; 
+            font-size: 1.5rem; border-radius: 15px; cursor: pointer; font-weight: bold;
+            text-transform: uppercase; width: 100%;
+        }
+        .power-btn.active { background: #f44336; }
+        
+        .status { font-size: 0.7rem; letter-spacing: 3px; color: #888; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div class="status" id="status">BUSCANDO KINETIC...</div>
+
+        <div id="rssi-val">0</div>
+
+        <div class="signal-container-h">
+            <div id="bar-fill"></div>
+        </div>
+
+        <button id="btnAction" class="power-btn" onclick="toggleStream()">INICIAR MONITOR</button>
+    </div>
+
+    <script>
+        const gateway = `ws://${window.location.hostname}/ws`;
+        let socket;
+        let isStreaming = false;
+
+        function initWebSocket() {
+            socket = new WebSocket(gateway);
+            socket.onopen = () => { document.getElementById('status').innerText = "KINETIC CONECTADO"; };
+            socket.onclose = () => { 
+                document.getElementById('status').innerText = "RECONECTANDO...";
+                setTimeout(initWebSocket, 2000); 
+            };
+            socket.onmessage = (event) => {
+                const data = event.data;
+                if (data.startsWith('R')) {
+                    const val = parseInt(data.split(':')[1]);
+                    updateUI(val);
+                }
+            };
+        }
+
+        function updateUI(val) {
+            document.getElementById('rssi-val').innerText = val;
+            let percent = Math.min((val / 1000) * 100, 100);
+            document.getElementById('bar-fill').style.width = percent + "%";
+        }
+
+        function toggleStream() {
+            const btn = document.getElementById('btnAction');
+            if (!isStreaming) {
+                socket.send("R0");
+                btn.innerText = "DETENER";
+                btn.classList.add('active');
+                isStreaming = true;
+            } else {
+                socket.send("S0");
+                btn.innerText = "INICIAR MONITOR";
+                btn.classList.remove('active');
+                isStreaming = false;
+                document.getElementById('bar-fill').style.width = "0%";
+                document.getElementById('rssi-val').innerText = "0";
+            }
+        }
+
+        window.onload = initWebSocket;
+    </script>
+</body>
+</html>
